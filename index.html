@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GGUF 模型下载 · 纯网页版</title>
+<style>
+  body{margin:0;background:#0f1115;color:#e6e9ef;
+       font:15px/1.7 -apple-system,"PingFang SC","Noto Sans CJK SC",sans-serif;
+       padding:28px 18px}
+  .wrap{max-width:640px;margin:0 auto}
+  h1{font-size:22px;margin:0 0 6px}
+  .sub{color:#8b93a7;font-size:13px;margin-bottom:24px}
+  a.btn{display:inline-block;background:#4f8cff;color:#fff;text-decoration:none;
+        border-radius:12px;padding:14px 28px;font-weight:600;font-size:16px;margin:16px 0 24px}
+  h2{font-size:15px;color:#c9d1e0;margin:28px 0 10px;padding-top:16px;border-top:1px solid #2b3040}
+  ol,ul{padding-left:20px;color:#b8c0d0;font-size:14px}
+  li{margin:6px 0}
+  code{background:#20242d;color:#9cc0ff;padding:2px 6px;border-radius:5px;font-size:13px}
+  .note{background:#181b22;border:1px solid #2b3040;border-radius:10px;
+        padding:12px 14px;font-size:13px;color:#b8c0d0;margin-top:20px}
+  .warn{background:#2a2318;border:1px solid #4a3a1a;border-radius:10px;
+        padding:12px 14px;font-size:13px;color:#f0d9a8;margin-top:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>GGUF 模型下载</h1>
+  <div class="sub">hf-mirror 国内镜像 · 纯网页版，无需安装任何东西</div>
+
+  <a class="btn" href="app.html">进入下载器 →</a>
+
+  <h2>怎么用</h2>
+  <ol>
+    <li>输入框里搜模型名（<code>qwen</code>、<code>llama</code>、<code>gemma</code>…），或点热门标签</li>
+    <li>卡片自动展开，显示模型简介、许可证、全部 GGUF 文件</li>
+    <li>每个文件标了量化档位和体积，点「下载」</li>
+    <li>文件由浏览器下载，存到浏览器的下载目录</li>
+  </ol>
+
+  <h2>量化档位怎么选</h2>
+  <ul>
+    <li><b>Q4_K_M</b>：推荐，质量与体积平衡最好</li>
+    <li><b>Q2_K / Q3_K_M</b>：体积小，质量损失明显，空间紧张才用</li>
+    <li><b>Q5 / Q6 / Q8</b>：质量更高，体积更大</li>
+  </ul>
+
+  <div class="warn">
+    <b>注意</b>：这是纯前端版本，下载由浏览器接管。
+    超过 2GB 的模型可能因手机内存不足失败；下载中途断网无法续传，需要重新下载。
+  </div>
+
+  <div class="note">
+    数据来源 <code>hf-mirror.com</code>（HuggingFace 国内镜像）。
+    模型版权与许可请以模型主页标注为准。
+    本页面不收集任何数据，所有请求直接从你的浏览器发往镜像站。
+  </div>
+</div>
+</body>
+</html>
