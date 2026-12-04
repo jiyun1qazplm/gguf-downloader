@@ -181,8 +181,22 @@ async function repoInfo(repo){
     if(r.ok){
       let t = await r.text();
       if(t.startsWith('---')){ const p = t.split('---'); t = p.length>=3 ? p.slice(2).join('---') : t; }
-      t = t.replace(/!\[[^\]]*\]\([^)]*\)/g,'').replace(/<[^>]+>/g,'')
-           .replace(/^\s*[#>|\-*].*$/gm,'').replace(/\n{3,}/g,'\n\n').trim();
+      t = t
+        // 去掉 ![alt](url) 和 [](url) 形式的图片/徽章
+        .replace(/!?\[[^\]]*\]\([^)]*\)/g, '')
+        // 去掉裸 url
+        .replace(/https?:\/\/\S+/g, '')
+        // 去掉 HTML 标签
+        .replace(/<[^>]+>/g, '')
+        // 去掉行首的标题/列表/表格/引用符号
+        .replace(/^\s*[#>|\-*+]+\s?/gm, '')
+        // 去掉残留的 [] () 空壳
+        .replace(/\[\s*\]|\(\s*\)/g, '')
+        // 去掉整行只有 0~2 个字符的碎片
+        .replace(/^\s*.{0,2}\s*$/gm, '')
+        // 合并多余空行
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
       const chunks = t.split('\n\n').filter(c => c.trim().length > 40);
       const zh = chunks.filter(c => /[\u4e00-\u9fff]/.test(c));
       desc = (zh.length ? zh : chunks).slice(0,2).join('\n\n').slice(0,900);
@@ -206,44 +220,18 @@ function fileURL(repo, filename){
   return `${MIRROR}/${repo}/resolve/main/${safe}?download=true`;
 }
 
-let busy = false;
-async function downloadFile(repo, filename, sizeGB){
-  if(busy) return;
-  // 大文件不读内存。隐藏 iframe 触发下载：
-  // 主页面不跳转、不弹新标签；就算镜像站返回网页，也只在隐藏框里，你看不到。
-  if(sizeGB > 0.05){
-    const url = fileURL(repo, filename);
-    const old = document.getElementById('dlFrame');
-    if(old) old.remove();
-    const ifr = document.createElement('iframe');
-    ifr.id = 'dlFrame';
-    ifr.setAttribute('aria-hidden', 'true');
-    ifr.style.cssText = 'position:absolute;left:-9999px;width:1px;height:1px;border:0';
-    ifr.src = url;
-    document.body.appendChild(ifr);
-    toast('已开始下载，请看浏览器的下载通知');
-    return;
-  }
-  busy = true;
-  toast('正在准备文件…');
-  try{
-    const r = await fetch(fileURL(repo, filename));
-    if(!r.ok) throw new Error('HTTP ' + r.status);
-    const blob = await r.blob();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename.split('/').pop();
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(()=>URL.revokeObjectURL(url), 60000);
-    toast('下载已开始');
-  }catch(e){
-    toast('下载失败：' + e.message);
-  }finally{
-    busy = false;
-  }
+// 下载：统一用隐藏 iframe 触发，不读内存、不跳转、不依赖 CORS
+function downloadFile(repo, filename){
+  const url = fileURL(repo, filename);
+  const old = document.getElementById('dlFrame');
+  if(old) old.remove();
+  const ifr = document.createElement('iframe');
+  ifr.id = 'dlFrame';
+  ifr.setAttribute('aria-hidden', 'true');
+  ifr.style.cssText = 'position:absolute;left:-9999px;width:1px;height:1px;border:0';
+  ifr.src = url;
+  document.body.appendChild(ifr);
+  toast('已开始下载，请看浏览器的下载通知');
 }
 
 function renderChips(){
@@ -317,8 +305,7 @@ async function openRepo(repo, card){
     slot.querySelectorAll('button[data-file]').forEach(b=>{
       b.onclick = ev => {
         ev.stopPropagation();
-        const gb = Number(b.dataset.size || 0) / (1024**3);
-        downloadFile(b.dataset.repo, b.dataset.file, gb);
+        downloadFile(b.dataset.repo, b.dataset.file);
       };
     });
   }catch(e){
