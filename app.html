@@ -220,18 +220,17 @@ function fileURL(repo, filename){
   return `${MIRROR}/${repo}/resolve/main/${safe}?download=true`;
 }
 
-// 下载：统一用隐藏 iframe 触发，不读内存、不跳转、不依赖 CORS
+// 下载：用标准 a 标签，交给浏览器原生下载（和点普通链接一样）
 function downloadFile(repo, filename){
   const url = fileURL(repo, filename);
-  const old = document.getElementById('dlFrame');
-  if(old) old.remove();
-  const ifr = document.createElement('iframe');
-  ifr.id = 'dlFrame';
-  ifr.setAttribute('aria-hidden', 'true');
-  ifr.style.cssText = 'position:absolute;left:-9999px;width:1px;height:1px;border:0';
-  ifr.src = url;
-  document.body.appendChild(ifr);
-  toast('已开始下载，请看浏览器的下载通知');
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename.split('/').pop();
+  a.rel = 'noopener';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(()=>a.remove(), 1000);
+  toast('已开始下载，请查看浏览器下载通知');
 }
 
 function renderChips(){
