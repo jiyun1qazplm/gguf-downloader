@@ -50,6 +50,9 @@
   .warnbox b{color:#ffd88a}
   .shard{font-size:11px;color:var(--warn);margin-top:3px}
   .vres{font-size:11.5px;margin-top:3px}
+  .collapse-tip{text-align:center;margin-top:12px}
+  .collapse-btn{display:inline-block;font-size:12.5px;color:var(--acc);
+                border:1px solid var(--line);border-radius:999px;padding:6px 18px;cursor:pointer}
   .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--acc);
        margin-right:6px;animation:pulse 1s infinite}
   @keyframes pulse{50%{opacity:.25}}
@@ -330,8 +333,15 @@ async function doSearch(){
 async function openRepo(repo, card){
   if(card._loading) return;
   if(card._loaded){
-    const f = card.querySelector('.files');
-    if(f) f.style.display = f.style.display==='none' ? 'block' : 'none';
+    // 整体折叠/展开整个内容区
+    const slot = card.querySelector('.desc-slot');
+    if(slot){
+      const isHidden = slot.style.display === 'none';
+      slot.style.display = isHidden ? 'block' : 'none';
+      card._collapsed = !isHidden;
+      const tip = card.querySelector('.collapse-tip');
+      if(tip) tip.style.display = isHidden ? 'none' : 'block';
+    }
     return;
   }
   card._loading = true;
@@ -364,8 +374,20 @@ async function openRepo(repo, card){
           </div>
         </div>`).join('')}
       </div>
-      <div class="meta" style="margin-top:10px">${d.files.length} 个 GGUF 文件 · <a href="${d.page}" target="_blank" rel="noopener" style="color:var(--acc)">模型主页</a></div>`;
+      <div class="meta" style="margin-top:10px">${d.files.length} 个 GGUF 文件 · <a href="${d.page}" target="_blank" rel="noopener" style="color:var(--acc)">模型主页</a></div>
+      <div class="collapse-tip"><div class="collapse-btn">收起 ▴</div></div>`;
     card._loaded = true;
+
+    // 收起按钮
+    const cb = slot.querySelector('.collapse-btn');
+    if(cb) cb.onclick = ev => {
+      ev.stopPropagation();
+      const sl = card.querySelector('.desc-slot');
+      sl.style.display = 'none';
+      card._collapsed = true;
+      const tip = card.querySelector('.collapse-tip');
+      if(tip) tip.style.display = 'none';
+    };
 
     const desc = slot.querySelector('.desc');
     const more = slot.querySelector('.more');
