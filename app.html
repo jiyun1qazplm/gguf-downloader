@@ -45,6 +45,10 @@
   .quant{display:inline-block;font-size:11px;padding:1px 7px;border-radius:6px;
          background:rgba(79,140,255,.16);margin-right:6px}
   .muted{color:var(--dim);font-size:13px;text-align:center;padding:20px 0}
+  .warnbox{background:#2a2318;border:1px solid #4a3a1a;border-radius:10px;
+           padding:10px 12px;font-size:12.5px;color:#f0d9a8;line-height:1.6;margin:10px 0}
+  .warnbox b{color:#ffd88a}
+  .shard{font-size:11px;color:var(--warn);margin-top:3px}
   .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--acc);
        margin-right:6px;animation:pulse 1s infinite}
   @keyframes pulse{50%{opacity:.25}}
@@ -204,9 +208,19 @@ async function repoInfo(repo){
     }
   }catch(e){}
 
+  // 分片分析与总量
+  const shardRe = /-(\d{5})-of-(\d{5})\.gguf$/i;
+  let shardTotal = 0, totalSize = 0;
+  for(const f of files){
+    totalSize += f.size || 0;
+    const m = f.name.match(shardRe);
+    if(m){ f.shard = `${parseInt(m[1])}/${parseInt(m[2])}`; shardTotal = parseInt(m[2]); }
+  }
+
   const cd = info.cardData || {};
   return {
     repo: info.id || repo,
+    totalSize, shardTotal,
     license: cd.license || licenseFromTags(info.tags),
     downloads: info.downloads, likes: info.likes,
     lastModified: info.lastModified,
@@ -283,10 +297,15 @@ async function openRepo(repo, card){
     slot.innerHTML = `
       ${d.description?`<div class="desc">${d.description.replace(/</g,'&lt;')}</div>
         <div class="more">展开简介 ▾</div>`:'<div class="meta">该模型未写简介</div>'}
+      ${d.totalSize > 3e9 || d.shardTotal ? `<div class="warnbox">
+        ${d.shardTotal ? `⚠ 这是分片模型，共 <b>${d.shardTotal} 片</b>，<b>必须全部下载</b>才能加载。` : ''}
+        ${d.totalSize > 3e9 ? `<br>⚠ 全部文件合计 <b>${fmt(d.totalSize)}</b>，手机可能无法运行。` : ''}
+      </div>` : ''}
       <div class="files">${d.files.map(f=>`
         <div class="file">
           <div class="fleft">
             <div class="fname"><span class="quant" style="color:var(${QCOLOR(f.quant)})">${f.quant}</span>${f.name}</div>
+            ${f.shard ? `<div class="shard">分片 ${f.shard}</div>` : ''}
             <div class="frow2">
               <span class="fsize">${fmt(f.size)}</span>
               <button class="primary" data-repo="${d.repo}" data-file="${f.name}" data-size="${f.size}">下载</button>
