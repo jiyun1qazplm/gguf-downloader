@@ -49,6 +49,7 @@
            padding:10px 12px;font-size:12.5px;color:#f0d9a8;line-height:1.6;margin:10px 0}
   .warnbox b{color:#ffd88a}
   .shard{font-size:11px;color:var(--warn);margin-top:3px}
+  .vres{font-size:11.5px;margin-top:3px}
   .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--acc);
        margin-right:6px;animation:pulse 1s infinite}
   @keyframes pulse{50%{opacity:.25}}
@@ -81,9 +82,8 @@
   <div class="chips" id="chips"></div>
 </div>
 
-<div class="tip">
-  点「下载」会把文件交给浏览器下载，存到浏览器的下载目录。
-  超过 2GB 的模型可能因手机内存不足失败，建议选小的档位先试。
+<div class="tip" id="deviceTip">
+  正在检测设备…
 </div>
 
 <div id="list"></div>
@@ -229,6 +229,38 @@ async function repoInfo(repo){
   };
 }
 
+// ---------- 设备能力检测 ----------
+function getDeviceInfo(){
+  const memGB = navigator.deviceMemory || 0;          // Chrome: 近似值 0.25~8
+  const cores = navigator.hardwareConcurrency || 0;
+  const isMobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+  return { memGB, cores, isMobile };
+}
+
+// 判断单个模型能否在本机运行
+// 经验值：加载需要约等于文件大小 1.2 倍的内存（KV cache + 运行时开销）
+function verdict(sizeBytes, shardTotal, totalSize){
+  const dev = getDeviceInfo();
+  const fileGB = sizeBytes / (1024**3);
+  const needGB = fileGB * 1.2;
+
+  // 分片模型：必须全下
+  if(shardTotal){
+    const allGB = totalSize / (1024**3);
+    const need = allGB * 1.2;
+    if(!dev.memGB) return {level:'unknown', text:`分片模型，共${shardTotal}片，合计 ${allGB.toFixed(1)}GB`};
+    if(need > dev.memGB) return {level:'no', text:`需全部${shardTotal}片，合计${allGB.toFixed(1)}GB，超出设备内存`};
+    return {level:'maybe', text:`需全部${shardTotal}片（${allGB.toFixed(1)}GB），请确认有足够空间与内存`};
+  }
+
+  if(!dev.memGB) return {level:'unknown', text:`约需 ${needGB.toFixed(1)}GB 内存`};
+  if(needGB <= dev.memGB * 0.6) return {level:'yes', text:`✓ 可以运行（约需${needGB.toFixed(1)}GB / 设备${dev.memGB}GB）`};
+  if(needGB <= dev.memGB) return {level:'maybe', text:`△ 勉强运行（约需${needGB.toFixed(1)}GB / 设备${dev.memGB}GB）`};
+  return {level:'no', text:`✗ 内存不足（约需${needGB.toFixed(1)}GB / 设备${dev.memGB}GB）`};
+}
+
+const VCOLOR = { yes:'#3ecf8e', maybe:'#f0b429', no:'#f2555a', unknown:'#8b93a7' };
+
 // 文件名可能带子目录（如 MTP/xxx.gguf），只编码各段，保留斜杠
 function fileURL(repo, filename){
   const safe = filename.split('/').map(encodeURIComponent).join('/');
@@ -306,6 +338,8 @@ async function openRepo(repo, card){
           <div class="fleft">
             <div class="fname"><span class="quant" style="color:var(${QCOLOR(f.quant)})">${f.quant}</span>${f.name}</div>
             ${f.shard ? `<div class="shard">分片 ${f.shard}</div>` : ''}
+            ${(()=>{ const v=verdict(f.size, d.shardTotal, d.totalSize);
+                     return `<div class="vres" style="color:${VCOLOR[v.level]}">${v.text}</div>`; })()}
             <div class="frow2">
               <span class="fsize">${fmt(f.size)}</span>
               <button class="primary" data-repo="${d.repo}" data-file="${f.name}" data-size="${f.size}">下载</button>
@@ -342,6 +376,16 @@ $('#q').addEventListener('keydown', e=>{
 
 renderChips();
 $('#list').innerHTML = `<div class="muted">输入关键词搜索 GGUF 模型<br>或点上方热门标签</div>`;
+
+// 显示本机设备信息
+(function(){
+  const d = getDeviceInfo();
+  const memTxt = d.memGB ? `约 ${d.memGB}GB 内存` : '内存未知';
+  const coreTxt = d.cores ? `${d.cores} 核` : '';
+  document.getElementById('deviceTip').innerHTML =
+    `本机：<b>${memTxt}</b>${coreTxt?` · ${coreTxt}`:''}　`
+    + `<span style="color:#8b93a7">每个文件下方会标注能否在本机运行</span>`;
+})();
 </script>
 </body>
 </html>
