@@ -138,14 +138,32 @@ function isGGUF(m){
 }
 
 const cache = new Map();
+
+// 等待指定秒数
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
 async function fetchJSON(url, ttl=600000){
   const c = cache.get(url);
   if(c && Date.now()-c.t < ttl) return c.v;
-  const r = await fetch(url, {referrerPolicy:'no-referrer'});
-  if(!r.ok) throw new Error('HTTP ' + r.status);
-  const v = await r.json();
-  cache.set(url, {t: Date.now(), v});
-  return v;
+
+  // 遇到 429 限流时自动等待重试，最多 3 次
+  for(let attempt = 0; attempt < 3; attempt++){
+    const r = await fetch(url, {referrerPolicy:'no-referrer'});
+    if(r.status === 429){
+      const ra = Number(r.headers.get('retry-after') || 5);
+      const wait = Math.min(Math.max(ra, 3), 30);   // 3~30 秒
+      if(attempt < 2){
+        await sleep(wait * 1000);
+        continue;
+      }
+      throw new Error(`镜像站限流，请等 ${wait} 秒后再试`);
+    }
+    if(!r.ok) throw new Error('HTTP ' + r.status);
+    const v = await r.json();
+    cache.set(url, {t: Date.now(), v});
+    return v;
+  }
+  throw new Error('请求失败');
 }
 
 async function apiSearch(q, limit=30){
@@ -170,7 +188,7 @@ async function apiSearch(q, limit=30){
 }
 
 async function repoInfo(repo){
-  const info = await fetchJSON(`${MIRROR}/api/models/${repo}?blobs=true`, 3600000);
+  const info = await fetchJSON(`${MIRROR}/api/models/${repo}?blobs=true`, 21600000);
   const files = (info.siblings||[])
     .filter(s => /\.gguf$/i.test(s.rfilename) && !s.rfilename.startsWith('.'))
     .map(s => ({
@@ -298,13 +316,12 @@ async function doSearch(){
     $('#list').innerHTML = items.map(m=>`<div class="card" data-repo="${m.repo}">
         <div class="repo">${m.repo}</div>
         <div class="meta"><span>⬇ ${m.downloads??'—'}</span><span>♥ ${m.likes??'—'}</span>${m.license?`<span>许可 ${m.license}</span>`:''}</div>
-        <div class="desc-slot"></div>
+        <div class="desc-slot"><div class="muted" style="padding:8px 0;font-size:12px">点开查看文件与简介 ▾</div></div>
       </div>`).join('');
     $('#list').querySelectorAll('.card[data-repo]').forEach(c=>{
       c.onclick = () => openRepo(c.dataset.repo, c);
     });
-    const first = $('#list').querySelector('.card[data-repo]');
-    if(first) openRepo(first.dataset.repo, first);
+    // 不自动展开，用户点哪个才加载哪个，减少请求
   }catch(e){
     $('#list').innerHTML = `<div class="muted">搜索失败：${e.message}<br>可能是网络或镜像站限制</div>`;
   }
