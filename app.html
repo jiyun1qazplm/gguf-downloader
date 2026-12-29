@@ -67,6 +67,17 @@
          border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:16px 0 8px}
   .legal b{color:#9aa3b8;font-weight:600}
   .legal a{color:#6f8fd6}
+  .gear{margin-left:auto;align-self:center;padding:7px 12px;font-size:13px}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:50;display:flex;
+         align-items:center;justify-content:center;padding:20px}
+  .modal[hidden]{display:none}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:16px;
+         padding:16px;width:100%;max-width:360px}
+  .panel h2{font-size:16px;margin:0 0 6px}
+  .opt{display:flex;gap:10px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line);cursor:pointer}
+  .opt input{width:auto;margin-top:4px}
+  .opt small{display:block;color:var(--dim);font-size:12px}
+  .panel button{width:100%;margin-top:8px}
 </style>
 </head>
 <body>
@@ -74,8 +85,20 @@
 
 <header>
   <h1>GGUF 模型下载</h1>
-  <span class="src">hf-mirror · 纯网页版</span>
+  <span class="src" id="srcLabel">hf-mirror · 纯网页版</span>
+  <button class="gear" id="openSet" type="button">⚙️ 设置</button>
 </header>
+
+<div class="modal" id="setModal" hidden>
+  <div class="panel">
+    <h2>下载源</h2>
+    <label class="opt"><input type="radio" name="source" value="mirror">
+      <span>国内镜像<small>hf-mirror.com，国内网络推荐</small></span></label>
+    <label class="opt"><input type="radio" name="source" value="official">
+      <span>官方源<small>huggingface.co，国内可能需要 VPN</small></span></label>
+    <button class="primary" id="closeSet" type="button">完成</button>
+  </div>
+</div>
 
 <div class="search">
   <div class="row">
@@ -96,7 +119,7 @@
   · 本站仅提供模型索引与下载链接，<b>不托管、不存储、不分发</b>任何模型文件。<br>
   · 所有模型的版权归原作者所有。下载后请遵守该模型自身的许可证
   （如 Apache-2.0、MIT、Qwen、Llama 社区许可等），商业使用前请确认已获授权。<br>
-  · 下载链接指向第三方镜像 hf-mirror.com，其可用性、完整性与安全性不由本站保证。<br>
+  · 下载链接指向所选下载源 <span id="srcHost">hf-mirror.com</span>，其可用性、完整性与安全性不由本站保证。<br>
   · 请自行判断模型的合法性与适用性，因使用模型产生的任何后果由使用者承担。
 </div>
 
@@ -112,7 +135,13 @@ window.addEventListener('unhandledrejection', e => {
   if(b){ b.style.display='block'; b.textContent = '请求出错：' + (e.reason&&e.reason.message||e.reason); }
 });
 
-const MIRROR = 'https://hf-mirror.com';
+const SOURCES = {
+  mirror:   { url: 'https://hf-mirror.com',  label: 'hf-mirror', host: 'hf-mirror.com' },
+  official: { url: 'https://huggingface.co', label: 'HuggingFace 官方', host: 'huggingface.co' }
+};
+let source = 'mirror';
+try{ if(localStorage.getItem('source') === 'official') source = 'official'; }catch(e){}
+let MIRROR = SOURCES[source].url;   // 当前下载源
 const $ = s => document.querySelector(s);
 const HOT = ['qwen', 'llama', 'gemma', 'deepseek', 'phi', 'mistral'];
 const QCOLOR = q => q.includes('Q2') ? '--bad' : q.includes('Q3') ? '--warn'
@@ -159,7 +188,7 @@ async function fetchJSON(url, ttl=600000){
         await sleep(wait * 1000);
         continue;
       }
-      throw new Error(`镜像站限流，请等 ${wait} 秒后再试`);
+      throw new Error(`下载源限流，请等 ${wait} 秒后再试`);
     }
     if(!r.ok) throw new Error('HTTP ' + r.status);
     const v = await r.json();
@@ -425,6 +454,27 @@ $('#list').innerHTML = `<div class="muted">输入关键词搜索 GGUF 模型<br>
     `本机：<b>${memTxt}</b>${coreTxt?` · ${coreTxt}`:''}　`
     + `<span style="color:#8b93a7">每个文件下方会标注能否在本机运行</span>`;
 })();
+
+// ---------- 设置：下载源 ----------
+function applySource(key){
+  source = key;
+  MIRROR = SOURCES[key].url;
+  $('#srcLabel').textContent = SOURCES[key].label + ' · 纯网页版';
+  $('#srcHost').textContent = SOURCES[key].host;
+  document.querySelector(`input[name="source"][value="${key}"]`).checked = true;
+}
+applySource(source);
+$('#openSet').onclick = ()=>{ $('#setModal').hidden = false; };
+$('#closeSet').onclick = ()=>{ $('#setModal').hidden = true; };
+$('#setModal').onclick = e=>{ if(e.target.id === 'setModal') e.target.hidden = true; };
+document.querySelectorAll('input[name="source"]').forEach(r=>{
+  r.onchange = ()=>{
+    applySource(r.value);
+    try{ localStorage.setItem('source', r.value); }catch(e){}
+    toast('已切换到' + SOURCES[r.value].label);
+    if($('#q').value.trim()) doSearch();
+  };
+});
 </script>
 </body>
 </html>
