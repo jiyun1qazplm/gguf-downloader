@@ -74,7 +74,7 @@
 
 <header>
   <h1>GGUF 模型下载</h1>
-  <span class="src">hf-mirror · 纯网页版</span>
+  <span class="src">HuggingFace 官方源 · 纯网页版</span>
 </header>
 
 <div class="search">
@@ -96,7 +96,7 @@
   · 本站仅提供模型索引与下载链接，<b>不托管、不存储、不分发</b>任何模型文件。<br>
   · 所有模型的版权归原作者所有。下载后请遵守该模型自身的许可证
   （如 Apache-2.0、MIT、Qwen、Llama 社区许可等），商业使用前请确认已获授权。<br>
-  · 下载链接指向第三方镜像 hf-mirror.com，其可用性、完整性与安全性不由本站保证。<br>
+  · 下载链接指向 HuggingFace 官方站点 huggingface.co。<br>
   · 请自行判断模型的合法性与适用性，因使用模型产生的任何后果由使用者承担。
 </div>
 
@@ -112,7 +112,7 @@ window.addEventListener('unhandledrejection', e => {
   if(b){ b.style.display='block'; b.textContent = '请求出错：' + (e.reason&&e.reason.message||e.reason); }
 });
 
-const MIRROR = 'https://hf-mirror.com';
+const MIRROR = 'https://huggingface.co';   // 官方源；如需切回国内镜像改为 https://hf-mirror.com
 const $ = s => document.querySelector(s);
 const HOT = ['qwen', 'llama', 'gemma', 'deepseek', 'phi', 'mistral'];
 const QCOLOR = q => q.includes('Q2') ? '--bad' : q.includes('Q3') ? '--warn'
